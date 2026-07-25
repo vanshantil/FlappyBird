@@ -1,129 +1,213 @@
 import javax.sound.sampled.*;
 import java.io.BufferedInputStream;
-import java.io.IOException;
 import java.io.InputStream;
 
 public class SoundManager {
 
-    private static final String SOUND_FOLDER =
-            "/assets/sounds/";
+    private static final String SOUND_FOLDER = "/assets/sounds/";
+
+    private static Clip flapClip;
+    private static Clip pointClip;
+    private static Clip hitClip;
+
+    // Load sounds once when SoundManager is first used
+    static {
+        System.out.println("Loading game sounds...");
+
+        flapClip = loadSound("flap.wav");
+        pointClip = loadSound("point.wav");
+        hitClip = loadSound("hit.wav");
+
+        System.out.println("Sound loading completed.");
+    }
+
+    private SoundManager() {
+        // Prevent creation of SoundManager objects
+    }
+
+    private static Clip loadSound(String fileName) {
+
+        String path = SOUND_FOLDER + fileName;
+
+        try {
+            InputStream inputStream =
+                    SoundManager.class.getResourceAsStream(path);
+
+            if (inputStream == null) {
+                System.err.println(
+                        "Sound resource not found: " + path
+                );
+
+                return null;
+            }
+
+            try (
+                    BufferedInputStream bufferedInputStream =
+                            new BufferedInputStream(inputStream);
+
+                    AudioInputStream originalStream =
+                            AudioSystem.getAudioInputStream(
+                                    bufferedInputStream
+                            )
+            ) {
+
+                AudioFormat originalFormat =
+                        originalStream.getFormat();
+
+                System.out.println(
+                        "Loading " + fileName +
+                        " | " + originalFormat
+                );
+
+                /*
+                 * Convert the sound to standard PCM_SIGNED.
+                 *
+                 * This makes playback more reliable across
+                 * different Java/macOS audio implementations.
+                 */
+                AudioFormat targetFormat =
+                        new AudioFormat(
+                                AudioFormat.Encoding.PCM_SIGNED,
+                                originalFormat.getSampleRate(),
+                                16,
+                                originalFormat.getChannels(),
+                                originalFormat.getChannels() * 2,
+                                originalFormat.getSampleRate(),
+                                false
+                        );
+
+                AudioInputStream playableStream;
+
+                if (AudioSystem.isConversionSupported(
+                        targetFormat,
+                        originalFormat
+                )) {
+
+                    playableStream =
+                            AudioSystem.getAudioInputStream(
+                                    targetFormat,
+                                    originalStream
+                            );
+
+                } else {
+
+                    // File is already playable
+                    playableStream = originalStream;
+                }
+
+                Clip clip = AudioSystem.getClip();
+
+                clip.open(playableStream);
+
+                /*
+                 * Only close the converted stream if it is
+                 * different from originalStream.
+                 */
+                if (playableStream != originalStream) {
+                    playableStream.close();
+                }
+
+                System.out.println(
+                        "Loaded sound successfully: " + path
+                );
+
+                return clip;
+            }
+
+        } catch (Exception e) {
+
+            System.err.println(
+                    "Failed to load sound: " + path
+            );
+
+            System.err.println(
+                    "Reason: "
+                    + e.getClass().getSimpleName()
+                    + " - "
+                    + e.getMessage()
+            );
+
+            return null;
+        }
+    }
+
+    private static void playClip(Clip clip) {
+
+        if (clip == null) {
+            return;
+        }
+
+        try {
+
+            /*
+             * If the sound is currently playing,
+             * stop it before restarting.
+             */
+            if (clip.isRunning()) {
+                clip.stop();
+            }
+
+            /*
+             * Rewind to beginning.
+             */
+            clip.setFramePosition(0);
+
+            /*
+             * Start playback.
+             */
+            clip.start();
+
+        } catch (Exception e) {
+
+            System.err.println(
+                    "Sound playback error: "
+                    + e.getMessage()
+            );
+        }
+    }
 
     public static void playFlap() {
-
-        playSound(
-                "flap.wav"
-        );
+        playClip(flapClip);
     }
 
     public static void playPoint() {
-
-        playSound(
-                "point.wav"
-        );
+        playClip(pointClip);
     }
 
     public static void playHit() {
-
-        playSound(
-                "hit.wav"
-        );
+        playClip(hitClip);
     }
 
-    private static void playSound(
-            String fileName
-    ) {
+    public static void stopAll() {
 
-        Thread soundThread =
-                new Thread(() -> {
+        stopClip(flapClip);
+        stopClip(pointClip);
+        stopClip(hitClip);
+    }
 
-                    String path =
-                            SOUND_FOLDER
-                                    + fileName;
+    private static void stopClip(Clip clip) {
 
-                    try {
+        if (clip != null && clip.isRunning()) {
+            clip.stop();
+        }
+    }
 
-                        InputStream rawStream =
-                                SoundManager.class
-                                        .getResourceAsStream(
-                                                path
-                                        );
+    public static void close() {
 
-                        if (rawStream == null) {
+        closeClip(flapClip);
+        closeClip(pointClip);
+        closeClip(hitClip);
+    }
 
-                            System.out.println(
-                                    "Sound not found: "
-                                            + path
-                            );
+    private static void closeClip(Clip clip) {
 
-                            return;
-                        }
+        if (clip != null) {
 
-                        BufferedInputStream
-                                bufferedStream =
-                                new BufferedInputStream(
-                                        rawStream
-                                );
+            if (clip.isRunning()) {
+                clip.stop();
+            }
 
-                        AudioInputStream
-                                audioStream =
-                                AudioSystem
-                                        .getAudioInputStream(
-                                                bufferedStream
-                                        );
-
-                        Clip clip =
-                                AudioSystem.getClip();
-
-                        clip.open(
-                                audioStream
-                        );
-
-                        clip.addLineListener(
-                                event -> {
-
-                                    if (
-                                            event.getType()
-                                                    ==
-                                                    LineEvent
-                                                            .Type
-                                                            .STOP
-                                    ) {
-
-                                        clip.close();
-
-                                        try {
-
-                                            audioStream.close();
-
-                                            bufferedStream.close();
-
-                                            rawStream.close();
-
-                                        } catch (
-                                                IOException ignored
-                                        ) {
-                                        }
-                                    }
-                                }
-                        );
-
-                        clip.start();
-
-                    } catch (
-                            UnsupportedAudioFileException |
-                            IOException |
-                            LineUnavailableException e
-                    ) {
-
-                        System.out.println(
-                                "Could not play sound: "
-                                        + path
-                        );
-                    }
-                });
-
-        soundThread.setDaemon(true);
-
-        soundThread.start();
+            clip.close();
+        }
     }
 }
