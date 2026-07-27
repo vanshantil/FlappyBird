@@ -582,7 +582,7 @@ Possible future additions include:
 
 # 👨‍💻 Author
 
-**https://www.linkedin.com/in/antilvansh/**
+[Vansh Antil](https://www.linkedin.com/in/antilvansh/)
 
 Computer Science Engineering — AI & Data Science
 
